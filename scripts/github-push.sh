@@ -128,8 +128,10 @@ git commit -m "$COMMIT_MSG"
 
 echo ""
 
-# Check if remote exists
-if ! git remote get-url origin > /dev/null 2>&1; then
+# Check and fix remote configuration
+CURRENT_REMOTE=$(git remote get-url origin 2>/dev/null || echo "")
+
+if [ -z "$CURRENT_REMOTE" ]; then
     echo "⚠️  No remote 'origin' configured"
     
     if [ "$INTERACTIVE" = true ]; then
@@ -145,8 +147,29 @@ if ! git remote get-url origin > /dev/null 2>&1; then
         git remote add origin "$repo_url"
     else
         echo "❌ Error: No remote configured. Run with -i to set it up."
+        echo "   Or manually run: git remote add origin https://github.com/USERNAME/REPO.git"
         exit 1
     fi
+elif [[ "$CURRENT_REMOTE" == *"YOUR_USERNAME"* ]]; then
+    echo "⚠️  Remote has placeholder URL: $CURRENT_REMOTE"
+    echo "🔧 Fixing remote URL..."
+    
+    if [ "$INTERACTIVE" = true ]; then
+        read -p "Enter correct GitHub repository URL: " repo_url
+        if [ -z "$repo_url" ]; then
+            echo "❌ No URL provided. Exiting."
+            exit 1
+        fi
+    else
+        echo "❌ Error: Remote URL contains placeholder 'YOUR_USERNAME'"
+        echo "   Fix with: git remote set-url origin https://github.com/USERNAME/REPO.git"
+        exit 1
+    fi
+    
+    git remote set-url origin "$repo_url"
+    echo "✅ Remote URL updated to: $repo_url"
+else
+    echo "✅ Remote configured: $CURRENT_REMOTE"
 fi
 
 echo ""
