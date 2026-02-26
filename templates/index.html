@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vault Secret Rotation Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        
+        .status-label {
+            font-weight: 600;
+            color: #555;
+        }
+        
+        .status-value {
+            color: #333;
+            font-family: 'Courier New', monospace;
+            background: #f5f5f5;
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-indicator.connected {
+            background: #4caf50;
+            box-shadow: 0 0 10px #4caf50;
+        }
+        
+        .status-indicator.disconnected {
+            background: #f44336;
+            box-shadow: 0 0 10px #f44336;
+        }
+        
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            margin-top: 15px;
+            width: 100%;
+        }
+        
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(102, 126, 234, 0.6);
+        }
+        
+        .button:active {
+            transform: translateY(0);
+        }
+        
+        .button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .logs {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .logs h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+        
+        .log-container {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid #333;
+        }
+        
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+        
+        .log-time {
+            color: #858585;
+            margin-right: 10px;
+        }
+        
+        .log-success {
+            color: #4caf50;
+        }
+        
+        .log-error {
+            color: #f44336;
+        }
+        
+        .log-info {
+            color: #2196f3;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .countdown {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+            text-align: center;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Vault Secret Rotation Demo</h1>
+            <p>Automatic Database Credential Rotation with HashiCorp Vault</p>
+        </div>
+        
+        <div class="dashboard">
+            <div class="card">
+                <h2>Connection Status</h2>
+                <div class="status-item">
+                    <span class="status-label">Vault</span>
+                    <span>
+                        <span class="status-indicator" id="vault-indicator"></span>
+                        <span id="vault-status">Checking...</span>
+                    </span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Database</span>
+                    <span>
+                        <span class="status-indicator" id="db-indicator"></span>
+                        <span id="db-status">Checking...</span>
+                    </span>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2>Current Credentials</h2>
+                <div class="status-item">
+                    <span class="status-label">Username</span>
+                    <span class="status-value" id="current-user">Loading...</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Rotation Count</span>
+                    <span class="status-value" id="rotation-count">0</span>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2>Rotation Schedule</h2>
+                <div class="status-item">
+                    <span class="status-label">Last Rotation</span>
+                    <span class="status-value" id="last-rotation">Never</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Next Rotation</span>
+                    <span class="status-value" id="next-rotation">Pending</span>
+                </div>
+                <div class="countdown" id="countdown">--:--:--</div>
+                <button class="button" id="rotate-btn" onclick="manualRotate()">
+                    Rotate Now
+                </button>
+            </div>
+        </div>
+        
+        <div class="logs">
+            <h2>Rotation Activity Log</h2>
+            <div class="log-container" id="log-container">
+                <div class="log-entry log-info">
+                    <span class="log-time">[--:--:--]</span>
+                    <span>Waiting for status update...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let rotationCount = 0;
+        
+        function updateStatus() {
+            fetch('/api/status')
+                .then(response => response.json())
+                .then(data => {
+                    // Update Vault status
+                    const vaultIndicator = document.getElementById('vault-indicator');
+                    const vaultStatus = document.getElementById('vault-status');
+                    if (data.vault_connected) {
+                        vaultIndicator.className = 'status-indicator connected';
+                        vaultStatus.textContent = 'Connected';
+                    } else {
+                        vaultIndicator.className = 'status-indicator disconnected';
+                        vaultStatus.textContent = 'Disconnected';
+                    }
+                    
+                    // Update Database status
+                    const dbIndicator = document.getElementById('db-indicator');
+                    const dbStatus = document.getElementById('db-status');
+                    if (data.db_connection_ok) {
+                        dbIndicator.className = 'status-indicator connected';
+                        dbStatus.textContent = 'Connected';
+                    } else {
+                        dbIndicator.className = 'status-indicator disconnected';
+                        dbStatus.textContent = 'Disconnected';
+                    }
+                    
+                    // Update credentials
+                    document.getElementById('current-user').textContent = data.current_user || 'N/A';
+                    
+                    // Check if rotation count changed
+                    if (data.rotation_count > rotationCount) {
+                        addLog('Credentials rotated successfully!', 'success');
+                        rotationCount = data.rotation_count;
+                    }
+                    document.getElementById('rotation-count').textContent = data.rotation_count;
+                    
+                    // Update rotation times
+                    if (data.last_rotation) {
+                        const lastRotation = new Date(data.last_rotation);
+                        document.getElementById('last-rotation').textContent = lastRotation.toLocaleString();
+                    }
+                    
+                    if (data.next_rotation) {
+                        const nextRotation = new Date(data.next_rotation);
+                        document.getElementById('next-rotation').textContent = nextRotation.toLocaleString();
+                        updateCountdown(nextRotation);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching status:', error);
+                    addLog('Error fetching status: ' + error.message, 'error');
+                });
+        }
+        
+        function updateCountdown(nextRotation) {
+            const now = new Date();
+            const diff = nextRotation - now;
+            
+            if (diff > 0) {
+                const hours = Math.floor(diff / (1000 * 60 * 60));
+                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+                
+                document.getElementById('countdown').textContent = 
+                    `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            } else {
+                document.getElementById('countdown').textContent = 'Rotating...';
+            }
+        }
+        
+        function manualRotate() {
+            const button = document.getElementById('rotate-btn');
+            button.disabled = true;
+            button.textContent = 'Rotating...';
+            
+            addLog('Manual rotation triggered...', 'info');
+            
+            fetch('/api/rotate', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        addLog(`Rotation successful! New user: ${data.current_user}`, 'success');
+                    } else {
+                        addLog('Rotation failed: ' + data.message, 'error');
+                    }
+                    button.disabled = false;
+                    button.textContent = 'Rotate Now';
+                    updateStatus();
+                })
+                .catch(error => {
+                    addLog('Error during rotation: ' + error.message, 'error');
+                    button.disabled = false;
+                    button.textContent = 'Rotate Now';
+                });
+        }
+        
+        function addLog(message, type = 'info') {
+            const logContainer = document.getElementById('log-container');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString();
+            
+            logEntry.innerHTML = `<span class="log-time">[${timeStr}]</span><span>${message}</span>`;
+            
+            logContainer.insertBefore(logEntry, logContainer.firstChild);
+            
+            // Keep only last 20 entries
+            while (logContainer.children.length > 20) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+        
+        // Initial status update
+        updateStatus();
+        addLog('Application started', 'info');
+        
+        // Update status every 5 seconds
+        setInterval(updateStatus, 5000);
+        
+        // Update countdown every second
+        setInterval(() => {
+            const nextRotationText = document.getElementById('next-rotation').textContent;
+            if (nextRotationText !== 'Pending') {
+                const nextRotation = new Date(nextRotationText);
+                updateCountdown(nextRotation);
+            }
+        }, 1000);
+    </script>
+</body>
+</html>

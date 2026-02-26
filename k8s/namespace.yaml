@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vault-demo
+  labels:
+    name: vault-demo
+    app: vault-secret-rotation
+
+# Made with Bob
