@@ -329,9 +329,9 @@ flowchart TD
     InstallTools --> StartMinikube
     
     StartMinikube[Start Minikube<br/>with Podman driver]
-    StartMinikube --> SetEnv[Set Podman environment<br/>eval $(minikube podman-env)]
+    StartMinikube --> SetEnv[Set Podman environment<br/>eval minikube podman-env]
     
-    SetEnv --> BuildImage[Build Docker image<br/>podman build -t app:latest .]
+    SetEnv --> BuildImage[Build Docker image<br/>podman build -t app]
     BuildImage --> LoadImage[Load image to Minikube<br/>minikube image load]
     
     LoadImage --> CreateNS[Create namespace<br/>kubectl apply -f namespace.yaml]
